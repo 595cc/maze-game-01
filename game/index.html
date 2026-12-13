@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternwick — a maze of hedges and moonlight</title>
+<style>
+  :root{
+    --ink:#e9e2cf; --dim:#9db3a8; --gold:#e8b64c; --gold2:#f6d488;
+    --panel:#0e1d2e; --panel2:#12263c; --line:#24425f; --accent:#57c98a;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:radial-gradient(1200px 800px at 30% 20%, #16283f 0%, #0a1424 55%, #060d18 100%);
+    color:var(--ink);
+    font-family:"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow:hidden;
+    user-select:none; -webkit-user-select:none;
+  }
+  #wrap{
+    width:1280px; height:800px; margin:0 auto; position:relative;
+    display:flex; gap:18px; padding:18px;
+    transform-origin:top center;
+  }
+  #stage{
+    position:relative; width:884px; height:764px; flex:0 0 auto;
+    border-radius:18px; overflow:hidden;
+    box-shadow:0 24px 60px rgba(0,0,0,.55), 0 0 0 1px #1d3550, inset 0 0 0 1px rgba(255,255,255,.04);
+    background:#0a1a1c;
+  }
+  #game{display:block; width:884px; height:764px; cursor:pointer;}
+  #side{
+    width:342px; flex:0 0 auto; display:flex; flex-direction:column; gap:14px;
+  }
+  .card{
+    background:linear-gradient(180deg, var(--panel2), var(--panel));
+    border:1px solid var(--line); border-radius:16px; padding:16px 18px;
+    box-shadow:0 14px 34px rgba(0,0,0,.4);
+  }
+  h1.logo{
+    font-family:Georgia, "Times New Roman", serif; font-weight:700;
+    font-size:40px; letter-spacing:.5px; line-height:1.02; color:var(--gold2);
+    text-shadow:0 2px 18px rgba(232,182,76,.35);
+  }
+  .tag{color:var(--dim); font-size:13.5px; margin-top:5px; letter-spacing:.4px;}
+  .stats{display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; margin-top:4px;}
+  .stat{background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.06);
+        border-radius:12px; padding:9px 12px;}
+  .stat .k{font-size:10.5px; letter-spacing:2px; text-transform:uppercase; color:var(--dim);}
+  .stat .v{font-size:25px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:2px;}
+  .stat .v small{font-size:13px; color:var(--dim); font-weight:600;}
+  #mapCard{padding:14px 16px 12px;}
+  #mapTitle{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:9px;}
+  #mapTitle .t{font-size:11px; letter-spacing:2.4px; text-transform:uppercase; color:var(--dim);}
+  #mapPct{font-size:13px; font-weight:700; color:var(--gold2); font-variant-numeric:tabular-nums;}
+  #minimap{display:block; width:308px; height:218px; border-radius:10px;
+           background:#08131f; box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);}
+  .legend{display:flex; gap:16px; margin-top:9px; font-size:12px; color:var(--dim);}
+  .legend b{color:var(--ink); font-weight:600;}
+  .dot{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:-1px;}
+  .btnrow{display:flex; gap:10px;}
+  button{
+    flex:1; appearance:none; border:1px solid var(--line); cursor:pointer;
+    background:linear-gradient(180deg,#1a3350,#122740); color:var(--ink);
+    font:600 14px/1 "Segoe UI", system-ui, sans-serif;
+    padding:12px 10px; border-radius:12px; transition:transform .06s, filter .12s;
+  }
+  button:hover{filter:brightness(1.18);}
+  button:active{transform:translateY(1px);}
+  button.primary{
+    background:linear-gradient(180deg,#f0c35e,#d99a2b); color:#2a1c05; border-color:#a8761c;
+    box-shadow:0 6px 18px rgba(232,182,76,.35);
+  }
+  .keys{font-size:12.5px; line-height:1.75; color:var(--dim);}
+  .keys b{color:var(--ink); background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1);
+          border-bottom-width:2px; border-radius:5px; padding:0 6px; font-weight:600; font-size:11.5px;}
+  .overlay{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(700px 500px at 50% 42%, rgba(10,22,38,.28), rgba(5,10,18,.78));
+    backdrop-filter:blur(1.5px); z-index:5;
+  }
+  .sheet{
+    width:560px; text-align:center; padding:38px 46px 34px;
+    background:linear-gradient(180deg, rgba(18,38,60,.96), rgba(11,24,40,.97));
+    border:1px solid #2b4c6e; border-radius:22px;
+    box-shadow:0 30px 80px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .sheet .moon{font-size:34px; color:var(--gold2); text-shadow:0 0 24px rgba(232,182,76,.8);}
+  .sheet h2{
+    font-family:Georgia, "Times New Roman", serif; font-size:56px; color:var(--gold2);
+    letter-spacing:.5px; margin:6px 0 4px; text-shadow:0 3px 24px rgba(232,182,76,.4);
+  }
+  .sheet p{color:#c6d4c9; font-size:15.5px; line-height:1.65;}
+  .sheet .how{margin:18px auto 4px; text-align:left; width:430px; font-size:14px; line-height:2.0; color:var(--dim);}
+  .sheet .how b{color:var(--ink);}
+  .diffrow{display:flex; gap:12px; margin-top:24px;}
+  .diffrow button{padding:15px 8px; font-size:15px;}
+  .diffrow button small{display:block; margin-top:5px; font-size:11.5px; font-weight:500; opacity:.75;}
+  .stars{font-size:46px; letter-spacing:10px; color:var(--gold); text-shadow:0 0 26px rgba(232,182,76,.65); margin:8px 0 2px;}
+  .stars .off{color:#33506e; text-shadow:none;}
+  .winstats{display:flex; justify-content:center; gap:34px; margin:18px 0 6px;}
+  .winstats .k{font-size:10.5px; letter-spacing:2px; text-transform:uppercase; color:var(--dim);}
+  .winstats .v{font-size:30px; font-weight:700; font-variant-numeric:tabular-nums;}
+  .hidden{display:none !important;}
+  #toast{
+    position:absolute; left:50%; top:22px; transform:translateX(-50%); z-index:6;
+    background:rgba(10,24,40,.92); border:1px solid var(--line); color:var(--gold2);
+    font-weight:600; font-size:14.5px; padding:10px 20px; border-radius:999px;
+    opacity:0; transition:opacity .35s; pointer-events:none; white-space:nowrap;
+    box-shadow:0 10px 30px rgba(0,0,0,.5);
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="884" height="764"></canvas>
+    <div id="toast"></div>
+    <div id="titleOverlay" class="overlay">
+      <div class="sheet">
+        <div class="moon">&#9789;</div>
+        <h2>Lanternwick</h2>
+        <p>A hedge maze under moonlight. Carry your lantern through the
+           dark, chart the paths as you walk them, gather the three moon
+           shards, and find the golden gate before the night runs long.</p>
+        <div class="how">
+          <div><b>Move</b> &nbsp;W A S D or arrow keys &mdash; or click a lit path to walk there</div>
+          <div><b>Map</b> &nbsp;the chart on the right fills in wherever your lantern has been</div>
+          <div><b>Gate</b> &nbsp;follow its golden glow; shards are optional, style is not</div>
+        </div>
+        <div class="diffrow">
+          <button data-diff="0">Garden<small>17 &times; 13 &middot; a gentle stroll</small></button>
+          <button data-diff="1" class="primary">Thicket<small>21 &times; 15 &middot; the classic run</small></button>
+          <button data-diff="2">Deepwood<small>27 &times; 19 &middot; properly lost</small></button>
+        </div>
+      </div>
+    </div>
+    <div id="winOverlay" class="overlay hidden">
+      <div class="sheet">
+        <div class="moon">&#9789;</div>
+        <h2 id="winTitle">Through the gate</h2>
+        <div class="stars" id="winStars"></div>
+        <div class="winstats">
+          <div><div class="k">Time</div><div class="v" id="winTime">0:00.0</div></div>
+          <div><div class="k">Moves</div><div class="v" id="winMoves">0</div></div>
+          <div><div class="k">Shards</div><div class="v" id="winShards">0/3</div></div>
+          <div><div class="k">Charted</div><div class="v" id="winChart">0%</div></div>
+        </div>
+        <p id="winNote"></p>
+        <div class="diffrow">
+          <button id="againBtn">Walk it again</button>
+          <button id="nextBtn" class="primary">Deeper into the wood</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="side">
+    <div class="card">
+      <h1 class="logo">Lanternwick</h1>
+      <div class="tag">a maze of hedges and moonlight</div>
+    </div>
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><div class="k">Time</div><div class="v" id="hudTime">0:00.0</div></div>
+        <div class="stat"><div class="k">Moves</div><div class="v" id="hudMoves">0</div></div>
+        <div class="stat"><div class="k">Level</div><div class="v" id="hudLevel">1 <small id="hudSize"></small></div></div>
+        <div class="stat"><div class="k">Moon shards</div><div class="v" id="hudShards">&#9670;&#9671;&#9671;</div></div>
+      </div>
+    </div>
+    <div class="card" id="mapCard">
+      <div id="mapTitle"><span class="t">Lantern chart</span><span id="mapPct">0% charted</span></div>
+      <canvas id="minimap" width="308" height="218"></canvas>
+      <div class="legend">
+        <span><span class="dot" style="background:#f6d488"></span><b>you</b></span>
+        <span><span class="dot" style="background:#57c98a"></span><b>golden gate</b></span>
+        <span><span class="dot" style="background:#bfe3ff"></span><b>moon shard</b></span>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button id="newBtn">New maze</button>
+      <button id="restartBtn">Restart</button>
+      <button id="soundBtn">Sound on</button>
+    </div>
+    <div class="card keys">
+      <b>W</b><b>A</b><b>S</b><b>D</b> / <b>&uarr;</b><b>&larr;</b><b>&darr;</b><b>&rarr;</b> walk &nbsp;&middot;&nbsp;
+      <b>click</b> a lit path to stroll there<br>
+      <b>R</b> restart run &nbsp;&middot;&nbsp; <b>N</b> new maze &nbsp;&middot;&nbsp; <b>M</b> sound
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+/* Lanternwick - an original lantern-lit hedge maze.
+   Seeded procedural mazes, fog of war, a chart that fills as you explore,
+   a timed and counted run to the golden gate. No libraries, no network. */
+
+// ---------- tiny utilities ----------
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function fmtTime(ms) {
+  const s = Math.max(0, ms) / 1000;
+  const m = Math.floor(s / 60);
+  const sec = s - m * 60;
+  return m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(1);
+}
+
+// ---------- maze generation ----------
+// Cells with walls on four sides; recursive backtracker, then a light braid
+// pass knocks through a few extra walls so the maze has loops to get lost in.
+const DIRS = [
+  { dx: 0, dy: -1, wall: 0, opp: 2 },
+  { dx: 1, dy: 0, wall: 1, opp: 3 },
+  { dx: 0, dy: 1, wall: 2, opp: 0 },
+  { dx: -1, dy: 0, wall: 3, opp: 1 },
+];
+function generateMaze(w, h, seed) {
+  const rnd = mulberry32(seed);
+  const cells = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+    cells.push({ x, y, walls: [true, true, true, true], seen: false });
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h) ? null : cells[y * w + x];
+  const stack = [at(0, 0)];
+  stack[0].seen = true;
+  while (stack.length) {
+    const cur = stack[stack.length - 1];
+    const options = [];
+    for (const d of DIRS) {
+      const n = at(cur.x + d.dx, cur.y + d.dy);
+      if (n && !n.seen) options.push({ d, n });
+    }
+    if (!options.length) { stack.pop(); continue; }
+    const pick = options[Math.floor(rnd() * options.length)];
+    cur.walls[pick.d.wall] = false;
+    pick.n.walls[pick.d.opp] = false;
+    pick.n.seen = true;
+    stack.push(pick.n);
+  }
+  // braid: open ~7% of remaining interior walls for loops
+  for (const c of cells) {
+    for (const d of [DIRS[1], DIRS[2]]) {
+      const n = at(c.x + d.dx, c.y + d.dy);
+      if (n && c.walls[d.wall] && rnd() < 0.07) {
+        c.walls[d.wall] = false;
+        n.walls[d.opp] = false;
+      }
+    }
+  }
+  return { w, h, cells, at };
+}
+function solvePath(maze, sx, sy, tx, ty) {
+  const prev = new Map();
+  const key = (x, y) => y * maze.w + x;
+  const queue = [[sx, sy]];
+  prev.set(key(sx, sy), null);
+  while (queue.length) {
+    const [x, y] = queue.shift();
+    if (x === tx && y === ty) break;
+    const cell = maze.at(x, y);
+    for (const d of DIRS) {
+      if (cell.walls[d.wall]) continue;
+      const nx = x + d.dx, ny = y + d.dy;
+      if (!prev.has(key(nx, ny))) { prev.set(key(nx, ny), [x, y]); queue.push([nx, ny]); }
+    }
+  }
+  if (!prev.has(key(tx, ty))) return [];
+  const path = [];
+  let cur = [tx, ty];
+  while (cur) { path.push(cur); cur = prev.get(key(cur[0], cur[1])); }
+  return path.reverse();
+}
+function distancesFrom(maze, sx, sy) {
+  const dist = new Array(maze.w * maze.h).fill(-1);
+  const queue = [[sx, sy]];
+  dist[sy * maze.w + sx] = 0;
+  while (queue.length) {
+    const [x, y] = queue.shift();
+    const cell = maze.at(x, y);
+    for (const d of DIRS) {
+      if (cell.walls[d.wall]) continue;
+      const nx = x + d.dx, ny = y + d.dy;
+      if (dist[ny * maze.w + nx] < 0) {
+        dist[ny * maze.w + nx] = dist[y * maze.w + x] + 1;
+        queue.push([nx, ny]);
+      }
+    }
+  }
+  return dist;
+}
+
+// ---------- game state ----------
+const LEVELS = [
+  { w: 17, h: 13, name: 'Garden' },
+  { w: 21, h: 15, name: 'Thicket' },
+  { w: 25, h: 17, name: 'Deepwood' },
+  { w: 29, h: 19, name: 'Oldwood' },
+  { w: 33, h: 21, name: 'Nightwood' },
+];
+const VIEW_R = 4.6;               // lantern sight radius, in cells
+const canvas = $('game'), ctx = canvas.getContext('2d');
+const mapCanvas = $('minimap'), mctx = mapCanvas.getContext('2d');
+const STAGE_W = 884, STAGE_H = 764;
+
+const G = {
+  mode: 'title',                  // title | play | won
+  level: 1, seed: 7, maze: null,
+  start: [0, 0], exit: [0, 0], shards: [], optimal: 0,
+  px: 0, py: 0,                   // player cell
+  rx: 0, ry: 0,                   // rendered position (tweened)
+  face: 1, bob: 0,
+  explored: new Set(), seenShards: new Set(), gotShards: new Set(),
+  moves: 0, startedAt: 0, elapsedBase: 0, finishedMs: 0,
+  walkQueue: [], stepT: 0, keys: new Set(),
+  fireflies: [], petals: [], toastTimer: 0,
+  sound: true, audio: null,
+  cell: 32, ox: 0, oy: 0,         // render geometry
+};
+
+function newRun(level, seed) {
+  const spec = LEVELS[clamp(level, 1, LEVELS.length) - 1];
+  G.level = clamp(level, 1, LEVELS.length);
+  G.seed = seed;
+  G.maze = generateMaze(spec.w, spec.h, seed * 7919 + G.level * 104729);
+  G.start = [0, spec.h - 1];
+  // exit: the cell farthest (by path) from the start, biased to the far corner
+  const dist = distancesFrom(G.maze, G.start[0], G.start[1]);
+  let best = -1, bx = spec.w - 1, by = 0;
+  for (let y = 0; y < spec.h; y++) for (let x = 0; x < spec.w; x++) {
+    const score = dist[y * spec.w + x] + (x + (spec.h - y)) * 0.35;
+    if (score > best) { best = score; bx = x; by = y; }
+  }
+  G.exit = [bx, by];
+  G.optimal = solvePath(G.maze, G.start[0], G.start[1], bx, by).length - 1;
+  // three moon shards on far-flung dead ends
+  const rnd = mulberry32(seed * 31 + G.level * 977);
+  const deadEnds = G.maze.cells.filter(c =>
+    c.walls.filter(Boolean).length === 3 &&
+    !(c.x === G.start[0] && c.y === G.start[1]) &&
+    !(c.x === bx && c.y === by));
+  deadEnds.sort(() => rnd() - 0.5);
+  G.shards = deadEnds.slice(0, 3).map(c => [c.x, c.y]);
+  while (G.shards.length < 3) G.shards.push([spec.w - 1, spec.h - 1]);
+  G.px = G.start[0]; G.py = G.start[1];
+  G.rx = G.px; G.ry = G.py; G.face = 1;
+  G.explored = new Set(); G.seenShards = new Set(); G.gotShards = new Set();
+  G.moves = 0; G.elapsedBase = 0; G.startedAt = performance.now(); G.finishedMs = 0;
+  G.walkQueue = []; G.stepT = 0; G.petals = [];
+  G.fireflies = Array.from({ length: 42 }, () => ({
+    x: rnd() * spec.w, y: rnd() * spec.h,
+    p: rnd() * Math.PI * 2, s: 0.25 + rnd() * 0.6,
+  }));
+  fitGeometry();
+  reveal();
+  updateHud();
+}
+function fitGeometry() {
+  const { w, h } = G.maze;
+  G.cell = Math.min((STAGE_W - 56) / w, (STAGE_H - 56) / h);
+  G.ox = (STAGE_W - G.cell * w) / 2;
+  G.oy = (STAGE_H - G.cell * h) / 2;
+}
+function reveal() {
+  const { w, h } = G.maze;
+  const r = Math.ceil(VIEW_R);
+  for (let y = G.py - r; y <= G.py + r; y++)
+    for (let x = G.px - r; x <= G.px + r; x++) {
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const d = Math.hypot(x - G.px, y - G.py);
+      if (d <= VIEW_R) G.explored.add(y * w + x);
+    }
+  G.shards.forEach(([sx, sy], i) => {
+    if (G.explored.has(sy * w + sx)) G.seenShards.add(i);
+  });
+}
+function chartedPct() {
+  return Math.round(100 * G.explored.size / (G.maze.w * G.maze.h));
+}
+function elapsedMs() {
+  if (G.mode === 'won') return G.finishedMs;
+  return G.elapsedBase + (G.mode === 'play' ? performance.now() - G.startedAt : 0);
+}
+
+// ---------- sound (tiny WebAudio, starts on first input) ----------
+function beep(freq, dur, type, gain, when) {
+  if (!G.sound) return;
+  try {
+    if (!G.audio) G.audio = new (window.AudioContext || window.webkitAudioContext)();
+    const t = G.audio.currentTime + (when || 0);
+    const osc = G.audio.createOscillator(), g = G.audio.createGain();
+    osc.type = type || 'sine'; osc.frequency.value = freq;
+    g.gain.setValueAtTime(gain || 0.05, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g).connect(G.audio.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  } catch (e) { /* silent */ }
+}
+const sfx = {
+  step: () => beep(210 + Math.random() * 40, 0.07, 'triangle', 0.018),
+  bump: () => beep(96, 0.1, 'sine', 0.05),
+  shard: () => { beep(880, 0.22, 'sine', 0.05); beep(1318, 0.3, 'sine', 0.04, 0.09); },
+  win: () => [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.4, 'sine', 0.055, i * 0.13)),
+};
+
+// ---------- movement ----------
+function tryStep(dx, dy) {
+  const cell = G.maze.at(G.px, G.py);
+  const dir = DIRS.find(d => d.dx === dx && d.dy === dy);
+  if (!dir || cell.walls[dir.wall]) { sfx.bump(); return false; }
+  G.px += dx; G.py += dy;
+  if (dx) G.face = dx;
+  G.moves++;
+  sfx.step();
+  reveal();
+  G.shards.forEach(([sx, sy], i) => {
+    if (sx === G.px && sy === G.py && !G.gotShards.has(i)) {
+      G.gotShards.add(i); sfx.shard();
+      toast('Moon shard gathered  ' + G.gotShards.size + ' of 3');
+    }
+  });
+  updateHud();
+  if (G.px === G.exit[0] && G.py === G.exit[1]) winRun();
+  return true;
+}
+function walkTo(tx, ty) {
+  const path = solvePath(G.maze, G.px, G.py, tx, ty);
+  if (path.length > 1) G.walkQueue = path.slice(1);
+}
+function winRun() {
+  const ms = elapsedMs();
+  G.mode = 'won';
+  G.finishedMs = ms;
+  sfx.win();
+  const rnd = mulberry32(G.seed * 13 + G.moves);
+  G.petals = Array.from({ length: 90 }, () => ({
+    x: G.ox + (G.exit[0] + 0.5) * G.cell, y: G.oy + (G.exit[1] + 0.5) * G.cell,
+    vx: (rnd() - 0.5) * 3.4, vy: -1.5 - rnd() * 2.6,
+    r: 2 + rnd() * 3.5, p: rnd() * Math.PI * 2,
+    c: ['#f6d488', '#e8b64c', '#bfe3ff', '#9fe8bb'][Math.floor(rnd() * 4)],
+  }));
+  const ratio = G.optimal / Math.max(1, G.moves);
+  const stars = ratio > 0.72 ? 3 : ratio > 0.45 ? 2 : 1;
+  $('winStars').innerHTML =
+    '&#9733;'.repeat(stars) + '<span class="off">' + '&#9733;'.repeat(3 - stars) + '</span>';
+  $('winTime').textContent = fmtTime(G.finishedMs);
+  $('winMoves').textContent = G.moves;
+  $('winShards').textContent = G.gotShards.size + '/3';
+  $('winChart').textContent = chartedPct() + '%';
+  $('winTitle').textContent = stars === 3 ? 'A flawless crossing' :
+    stars === 2 ? 'Through the gate' : 'Out, by lantern light';
+  $('winNote').textContent =
+    'The shortest path was ' + G.optimal + ' steps. ' +
+    (G.gotShards.size === 3 ? 'Every moon shard found — the wood approves.'
+      : 'Moon shards still glimmer in the dead ends, if you fancy another walk.');
+  setTimeout(() => $('winOverlay').classList.remove('hidden'), 650);
+  updateHud();
+}
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(G.toastTimer);
+  G.toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+}
+function updateHud() {
+  $('hudMoves').textContent = G.moves;
+  $('hudLevel').innerHTML = G.level + ' <small>' + LEVELS[G.level - 1].name +
+    ' ' + G.maze.w + '&times;' + G.maze.h + '</small>';
+  $('hudShards').innerHTML = [0, 1, 2]
+    .map(i => G.gotShards.has(i) ? '&#9670;' : '&#9671;').join(' ');
+  $('mapPct').textContent = chartedPct() + '% charted';
+}
+
+// ---------- rendering ----------
+function hash2(x, y, salt) {
+  let n = (x * 374761393 + y * 668265263 + (salt || 0) * 974634211) | 0;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+const cellPx = (x, y) => [G.ox + x * G.cell, G.oy + y * G.cell];
+
+function drawScene(now) {
+  const { w, h } = G.maze, cs = G.cell;
+  // night sky backdrop
+  const sky = ctx.createLinearGradient(0, 0, 0, STAGE_H);
+  sky.addColorStop(0, '#10233c'); sky.addColorStop(0.55, '#0b1c2c'); sky.addColorStop(1, '#081826');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+  for (let i = 0; i < 130; i++) {
+    const sx = hash2(i, 7, 1) * STAGE_W, sy = hash2(i, 13, 2) * STAGE_H;
+    const tw = 0.35 + 0.65 * Math.abs(Math.sin(now / 1400 + i * 1.7));
+    ctx.fillStyle = 'rgba(220,235,255,' + (0.5 * tw).toFixed(3) + ')';
+    ctx.fillRect(sx, sy, hash2(i, 3, 3) > 0.85 ? 2.2 : 1.3, 1.3);
+  }
+  // moon, top right
+  const mg = ctx.createRadialGradient(812, 64, 6, 812, 64, 120);
+  mg.addColorStop(0, 'rgba(246,232,190,0.5)'); mg.addColorStop(1, 'rgba(246,232,190,0)');
+  ctx.fillStyle = mg; ctx.fillRect(680, 0, 204, 200);
+  ctx.fillStyle = '#f3e5bb';
+  ctx.beginPath(); ctx.arc(812, 64, 21, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(190,170,120,0.5)';
+  ctx.beginPath(); ctx.arc(804, 57, 4.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(819, 72, 3.2, 0, Math.PI * 2); ctx.fill();
+
+  // garden bed under the maze
+  roundRect(ctx, G.ox - 16, G.oy - 16, w * cs + 32, h * cs + 32, 20);
+  ctx.fillStyle = '#0d2a24'; ctx.fill();
+  ctx.strokeStyle = 'rgba(140,200,160,0.16)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  // floor tiles
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [px, py] = cellPx(x, y);
+    const alt = (x + y) % 2 === 0;
+    ctx.fillStyle = alt ? '#17382e' : '#143129';
+    ctx.fillRect(px, py, cs + 0.5, cs + 0.5);
+    // worn stone path flecks + grass tufts, deterministic per cell
+    for (let i = 0; i < 3; i++) {
+      const fx = px + hash2(x, y, i * 3 + 1) * cs;
+      const fy = py + hash2(x, y, i * 3 + 2) * cs;
+      ctx.fillStyle = i === 0 ? 'rgba(214,226,196,0.10)' : 'rgba(90,180,120,0.16)';
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, cs * 0.09, cs * 0.05, hash2(x, y, i) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // start stone circle
+  {
+    const [px, py] = cellPx(G.start[0], G.start[1]);
+    ctx.strokeStyle = 'rgba(230,220,190,0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px + cs / 2, py + cs / 2, cs * 0.3, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(230,220,190,0.8)';
+    ctx.font = '600 ' + Math.round(cs * 0.34) + 'px Georgia, serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('S', px + cs / 2, py + cs / 2 + 1);
+  }
+  drawGate(now);
+  drawShards(now);
+  drawHedges();
+  drawPlayer(now);
+  drawFireflies(now);
+  drawFog(now);
+  drawGateBeacon(now);
+  drawPetals();
+  // vignette
+  const vg = ctx.createRadialGradient(STAGE_W / 2, STAGE_H / 2, STAGE_H * 0.42,
+    STAGE_W / 2, STAGE_H / 2, STAGE_H * 0.86);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(2,6,12,0.5)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+}
+function drawHedges() {
+  const { w, h } = G.maze, cs = G.cell, t = Math.max(5, cs * 0.24);
+  const segs = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = G.maze.at(x, y), [px, py] = cellPx(x, y);
+    if (c.walls[0]) segs.push([px, py, px + cs, py]);
+    if (c.walls[3]) segs.push([px, py, px, py + cs]);
+    if (y === h - 1 && c.walls[2]) segs.push([px, py + cs, px + cs, py + cs]);
+    if (x === w - 1 && c.walls[1]) segs.push([px + cs, py, px + cs, py + cs]);
+  }
+  const pass = (width, style, dy) => {
+    ctx.strokeStyle = style; ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const [x1, y1, x2, y2] of segs) { ctx.moveTo(x1, y1 + dy); ctx.lineTo(x2, y2 + dy); }
+    ctx.stroke();
+  };
+  pass(t + 3, 'rgba(4,14,10,0.55)', 2.5);          // shadow
+  pass(t, '#1c4630', 0);                            // hedge body
+  pass(t * 0.62, '#26603f', -t * 0.14);             // lit crown
+  pass(t * 0.3, '#357a4e', -t * 0.26);              // top leaves
+  // leaf speckles along hedges
+  ctx.fillStyle = 'rgba(150,220,170,0.5)';
+  for (let i = 0; i < segs.length; i += 2) {
+    const [x1, y1, x2, y2] = segs[i];
+    const n = 3;
+    for (let j = 0; j < n; j++) {
+      const u = hash2(i, j, 5);
+      const lx = lerp(x1, x2, u) + (hash2(i, j, 6) - 0.5) * t * 0.7;
+      const ly = lerp(y1, y2, u) + (hash2(i, j, 7) - 0.5) * t * 0.7 - t * 0.18;
+      ctx.beginPath(); ctx.arc(lx, ly, 1.4 + hash2(i, j, 8) * 1.6, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+function drawGate(now) {
+  const cs = G.cell, [px, py] = cellPx(G.exit[0], G.exit[1]);
+  const cx = px + cs / 2, base = py + cs * 0.94;
+  const pulse = 0.75 + 0.25 * Math.sin(now / 420);
+  // golden pool of light on the ground
+  const pool = ctx.createRadialGradient(cx, base - cs * 0.2, 2, cx, base - cs * 0.2, cs * 1.15);
+  pool.addColorStop(0, 'rgba(246,212,136,' + (0.55 * pulse).toFixed(3) + ')');
+  pool.addColorStop(1, 'rgba(246,212,136,0)');
+  ctx.fillStyle = pool;
+  ctx.beginPath(); ctx.ellipse(cx, base - cs * 0.18, cs * 1.05, cs * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+  // doorway glow
+  const dw = cs * 0.52, dh = cs * 0.78;
+  const door = ctx.createLinearGradient(0, base - dh, 0, base);
+  door.addColorStop(0, '#ffe9b0'); door.addColorStop(0.6, '#f2c14e'); door.addColorStop(1, '#c98a1e');
+  ctx.fillStyle = door;
+  ctx.beginPath();
+  ctx.moveTo(cx - dw / 2, base);
+  ctx.lineTo(cx - dw / 2, base - dh + dw / 2);
+  ctx.arc(cx, base - dh + dw / 2, dw / 2, Math.PI, 0);
+  ctx.lineTo(cx + dw / 2, base);
+  ctx.closePath(); ctx.fill();
+  // stone arch: pillars + lintel
+  ctx.fillStyle = '#5d6d7a';
+  const pw = cs * 0.16;
+  roundRect(ctx, cx - dw / 2 - pw, base - dh, pw, dh, 3); ctx.fill();
+  roundRect(ctx, cx + dw / 2, base - dh, pw, dh, 3); ctx.fill();
+  ctx.fillStyle = '#72848f';
+  roundRect(ctx, cx - dw / 2 - pw - 2, base - dh - cs * 0.13, dw + pw * 2 + 4, cs * 0.15, 4); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  roundRect(ctx, cx - dw / 2 - pw, base - dh, pw * 0.4, dh, 3); ctx.fill();
+  // keystone moon
+  ctx.fillStyle = '#f6d488';
+  ctx.beginPath(); ctx.arc(cx, base - dh - cs * 0.055, cs * 0.075, 0, Math.PI * 2); ctx.fill();
+  // rising motes
+  for (let i = 0; i < 7; i++) {
+    const u = (now / 2600 + i / 7) % 1;
+    const mx = cx + Math.sin(i * 2.4 + now / 700) * dw * 0.34;
+    const my = base - u * cs * 1.15;
+    ctx.fillStyle = 'rgba(255,233,176,' + (0.85 * (1 - u)).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(mx, my, 1.8, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function drawGateBeacon(now) {
+  // a faint golden shimmer above the gate, visible through the dark:
+  // the way out is marked, but you still have to walk there
+  const cs = G.cell, [px, py] = cellPx(G.exit[0], G.exit[1]);
+  const cx = px + cs / 2, cy = py + cs * 0.32;
+  const pulse = 0.6 + 0.4 * Math.sin(now / 500);
+  const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, cs * 1.5);
+  g.addColorStop(0, 'rgba(246,212,136,' + (0.34 * pulse).toFixed(3) + ')');
+  g.addColorStop(1, 'rgba(246,212,136,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx, cy, cs * 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,240,200,' + (0.9 * pulse).toFixed(3) + ')';
+  ctx.beginPath(); ctx.arc(cx, cy, 2.6, 0, Math.PI * 2); ctx.fill();
+}
+function drawShards(now) {
+  const cs = G.cell;
+  G.shards.forEach(([sx, sy], i) => {
+    if (G.gotShards.has(i)) return;
+    const [px, py] = cellPx(sx, sy);
+    const cx = px + cs / 2, cy = py + cs / 2 + Math.sin(now / 480 + i * 2.1) * cs * 0.07;
+    const r = cs * 0.17;
+    const glow = ctx.createRadialGradient(cx, cy, 1, cx, cy, cs * 0.55);
+    glow.addColorStop(0, 'rgba(160,215,255,0.5)'); glow.addColorStop(1, 'rgba(160,215,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, cy, cs * 0.55, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#cfeaff';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r * 0.62, cy);
+    ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r * 0.62, cy);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r * 0.62, cy); ctx.lineTo(cx, cy);
+    ctx.closePath(); ctx.fill();
+  });
+}
+function drawPlayer(now) {
+  const cs = G.cell;
+  const cx = G.ox + (G.rx + 0.5) * cs;
+  const moving = Math.hypot(G.px - G.rx, G.py - G.ry) > 0.02;
+  const bob = moving ? Math.abs(Math.sin(now / 95)) * cs * 0.06 : Math.sin(now / 900) * cs * 0.015;
+  const base = G.oy + (G.ry + 0.92) * cs;
+  const u = cs / 34;                       // unit scale
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.beginPath(); ctx.ellipse(cx, base, 11 * u, 4 * u, 0, 0, Math.PI * 2); ctx.fill();
+  // cloak
+  const top = base - 30 * u - bob;
+  const cloak = ctx.createLinearGradient(0, top, 0, base);
+  cloak.addColorStop(0, '#7a4a8c'); cloak.addColorStop(1, '#4a2a63');
+  ctx.fillStyle = cloak;
+  ctx.beginPath();
+  ctx.moveTo(cx, top);
+  ctx.quadraticCurveTo(cx + 13 * u, top + 8 * u, cx + 12 * u, base);
+  ctx.quadraticCurveTo(cx, base + 2.5 * u, cx - 12 * u, base);
+  ctx.quadraticCurveTo(cx - 13 * u, top + 8 * u, cx, top);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(246,212,136,0.65)'; ctx.lineWidth = 1.4 * u;
+  ctx.beginPath();
+  ctx.moveTo(cx - 11.4 * u, base - 1.5 * u);
+  ctx.quadraticCurveTo(cx, base + 2.2 * u, cx + 11.4 * u, base - 1.5 * u);
+  ctx.stroke();
+  // hood + face
+  ctx.fillStyle = '#5d3775';
+  ctx.beginPath(); ctx.arc(cx, top + 7 * u, 8.6 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#2a1a38';
+  ctx.beginPath(); ctx.arc(cx + G.face * 1.6 * u, top + 8 * u, 5.6 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffe9b0';
+  ctx.beginPath(); ctx.arc(cx + G.face * 3.4 * u - 2 * u, top + 7.4 * u, 1.05 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx + G.face * 3.4 * u + 2.2 * u, top + 7.4 * u, 1.05 * u, 0, Math.PI * 2); ctx.fill();
+  // lantern arm + lantern
+  const lx = cx + G.face * 14.5 * u, ly = base - 13 * u - bob * 0.6;
+  ctx.strokeStyle = '#4a2a63'; ctx.lineWidth = 3.4 * u; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx + G.face * 6 * u, base - 17 * u - bob); ctx.lineTo(lx, ly - 4 * u); ctx.stroke();
+  const flicker = 0.9 + 0.1 * Math.sin(now / 90) * Math.sin(now / 37);
+  const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, cs * 1.5 * flicker);
+  lg.addColorStop(0, 'rgba(255,214,130,0.55)');
+  lg.addColorStop(0.4, 'rgba(255,190,90,0.18)');
+  lg.addColorStop(1, 'rgba(255,190,90,0)');
+  ctx.fillStyle = lg;
+  ctx.beginPath(); ctx.arc(lx, ly, cs * 1.5 * flicker, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#3a2c18';
+  roundRect(ctx, lx - 4.4 * u, ly - 6 * u, 8.8 * u, 11 * u, 2 * u); ctx.fill();
+  ctx.fillStyle = '#ffd98a';
+  roundRect(ctx, lx - 3 * u, ly - 4.4 * u, 6 * u, 7.6 * u, 1.6 * u); ctx.fill();
+  ctx.fillStyle = '#fff3cf';
+  ctx.beginPath(); ctx.arc(lx, ly - 0.6 * u, 2 * u, 0, Math.PI * 2); ctx.fill();
+}
+function drawFireflies(now) {
+  const cs = G.cell;
+  for (const f of G.fireflies) {
+    const fx = G.ox + (f.x + Math.sin(now / 2600 * f.s + f.p) * 0.7) * cs;
+    const fy = G.oy + (f.y + Math.cos(now / 3100 * f.s + f.p * 1.3) * 0.7) * cs;
+    const tw = Math.max(0, Math.sin(now / 700 * f.s + f.p * 3));
+    if (tw < 0.15) continue;
+    ctx.fillStyle = 'rgba(255,232,160,' + (0.75 * tw).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(fx, fy, 1.7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,232,160,' + (0.16 * tw).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(fx, fy, 5, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function drawFog(now) {
+  const { w, h } = G.maze, cs = G.cell;
+  const title = G.mode === 'title';
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const d = Math.hypot(x - G.rx, y - G.ry);
+    const light = clamp(1 - Math.max(0, d - 1.1) / (VIEW_R - 0.6), 0, 1);
+    const explored = G.explored.has(y * w + x);
+    let alpha;
+    if (title) alpha = 0.34;
+    else if (explored) alpha = lerp(0.6, 0, Math.pow(light, 0.8));
+    else alpha = lerp(0.95, 0.25, light);
+    if (alpha <= 0.01) continue;
+    const [px, py] = cellPx(x, y);
+    ctx.fillStyle = 'rgba(4,10,18,' + alpha.toFixed(3) + ')';
+    ctx.fillRect(px - 0.5, py - 0.5, cs + 1, cs + 1);
+  }
+  // warm lantern wash over the lit area
+  const cx = G.ox + (G.rx + 0.5) * cs, cy = G.oy + (G.ry + 0.5) * cs;
+  const wash = ctx.createRadialGradient(cx, cy, cs * 0.4, cx, cy, cs * (VIEW_R + 0.6));
+  wash.addColorStop(0, 'rgba(255,205,120,0.14)');
+  wash.addColorStop(0.65, 'rgba(255,205,120,0.05)');
+  wash.addColorStop(1, 'rgba(255,205,120,0)');
+  ctx.fillStyle = wash;
+  ctx.fillRect(G.ox - cs, G.oy - cs, (w + 2) * cs, (h + 2) * cs);
+}
+function drawPetals() {
+  for (const p of G.petals) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.p);
+    ctx.fillStyle = p.c;
+    ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ---------- the lantern chart (minimap that fills as you explore) ----------
+function drawMinimap() {
+  const { w, h } = G.maze;
+  const W = 308, H = 218;
+  mctx.clearRect(0, 0, W, H);
+  const bg = mctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#0a1a2a'); bg.addColorStop(1, '#071221');
+  mctx.fillStyle = bg; mctx.fillRect(0, 0, W, H);
+  const cs = Math.min((W - 20) / w, (H - 20) / h);
+  const ox = (W - cs * w) / 2, oy = (H - cs * h) / 2;
+  // charted floor
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!G.explored.has(y * w + x)) continue;
+    mctx.fillStyle = (x + y) % 2 ? '#1d4034' : '#1a382e';
+    mctx.fillRect(ox + x * cs, oy + y * cs, cs + 0.5, cs + 0.5);
+  }
+  // charted hedge walls
+  mctx.strokeStyle = '#3f9e68';
+  mctx.lineWidth = Math.max(1.6, cs * 0.22);
+  mctx.lineCap = 'round';
+  mctx.beginPath();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!G.explored.has(y * w + x)) continue;
+    const c = G.maze.at(x, y);
+    const px = ox + x * cs, py = oy + y * cs;
+    if (c.walls[0]) { mctx.moveTo(px, py); mctx.lineTo(px + cs, py); }
+    if (c.walls[3]) { mctx.moveTo(px, py); mctx.lineTo(px, py + cs); }
+    if (y === h - 1 && c.walls[2]) { mctx.moveTo(px, py + cs); mctx.lineTo(px + cs, py + cs); }
+    if (x === w - 1 && c.walls[1]) { mctx.moveTo(px + cs, py); mctx.lineTo(px + cs, py + cs); }
+  }
+  mctx.stroke();
+  // start + shards + gate, once charted
+  const dot = (x, y, r, fill) => {
+    mctx.fillStyle = fill;
+    mctx.beginPath(); mctx.arc(ox + (x + 0.5) * cs, oy + (y + 0.5) * cs, r, 0, Math.PI * 2); mctx.fill();
+  };
+  if (G.explored.has(G.start[1] * w + G.start[0])) dot(G.start[0], G.start[1], 3, '#e9e2cf');
+  G.shards.forEach(([sx, sy], i) => {
+    if (G.seenShards.has(i) && !G.gotShards.has(i)) dot(sx, sy, 3.4, '#bfe3ff');
+  });
+  if (G.explored.has(G.exit[1] * w + G.exit[0])) {
+    const gx = ox + (G.exit[0] + 0.5) * cs, gy = oy + (G.exit[1] + 0.5) * cs;
+    mctx.fillStyle = '#57c98a';
+    mctx.beginPath();
+    mctx.moveTo(gx, gy - 6); mctx.lineTo(gx + 4.6, gy); mctx.lineTo(gx, gy + 6); mctx.lineTo(gx - 4.6, gy);
+    mctx.closePath(); mctx.fill();
+    mctx.strokeStyle = 'rgba(87,201,138,0.55)'; mctx.lineWidth = 1.6;
+    mctx.beginPath(); mctx.arc(gx, gy, 9, 0, Math.PI * 2); mctx.stroke();
+  }
+  // player, with a soft ring
+  const px = ox + (G.rx + 0.5) * cs, py = oy + (G.ry + 0.5) * cs;
+  mctx.strokeStyle = 'rgba(246,212,136,0.6)'; mctx.lineWidth = 1.8;
+  mctx.beginPath(); mctx.arc(px, py, 7.5, 0, Math.PI * 2); mctx.stroke();
+  dot(G.rx, G.ry, 4.2, '#f6d488');
+}
+
+// ---------- input ----------
+const KEY_DIRS = {
+  ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
+  ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
+};
+window.addEventListener('keydown', e => {
+  if (KEY_DIRS[e.code]) {
+    e.preventDefault();
+    G.keys.add(e.code);
+    if (G.mode === 'play') G.walkQueue = [];
+  } else if (e.code === 'KeyR' && G.mode !== 'title') startRun(G.level, G.seed);
+  else if (e.code === 'KeyN' && G.mode !== 'title') startRun(G.level, (Math.random() * 1e9) | 0);
+  else if (e.code === 'KeyM') toggleSound();
+  else if (e.code === 'Enter' && G.mode === 'title') startRun(2, (Math.random() * 1e9) | 0);
+  else if (e.code === 'Enter' && G.mode === 'won') startRun(G.level + 1, (Math.random() * 1e9) | 0);
+});
+window.addEventListener('keyup', e => G.keys.delete(e.code));
+canvas.addEventListener('pointerdown', e => {
+  if (G.mode !== 'play') return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (STAGE_W / rect.width);
+  const my = (e.clientY - rect.top) * (STAGE_H / rect.height);
+  const tx = Math.floor((mx - G.ox) / G.cell);
+  const ty = Math.floor((my - G.oy) / G.cell);
+  if (tx >= 0 && ty >= 0 && tx < G.maze.w && ty < G.maze.h &&
+      G.explored.has(ty * G.maze.w + tx)) walkTo(tx, ty);
+});
+function toggleSound() {
+  G.sound = !G.sound;
+  $('soundBtn').textContent = G.sound ? 'Sound on' : 'Sound off';
+}
+$('soundBtn').addEventListener('click', toggleSound);
+$('newBtn').addEventListener('click', () => startRun(G.level, (Math.random() * 1e9) | 0));
+$('restartBtn').addEventListener('click', () => startRun(G.level, G.seed));
+$('againBtn').addEventListener('click', () => startRun(G.level, G.seed));
+$('nextBtn').addEventListener('click', () => startRun(G.level + 1, (Math.random() * 1e9) | 0));
+document.querySelectorAll('[data-diff]').forEach(btn => {
+  btn.addEventListener('click', () =>
+    startRun(Number(btn.dataset.diff) + 1, (Math.random() * 1e9) | 0));
+});
+function startRun(level, seed) {
+  $('titleOverlay').classList.add('hidden');
+  $('winOverlay').classList.add('hidden');
+  newRun(level, seed);
+  G.mode = 'play';
+  toast(LEVELS[G.level - 1].name + ' — find the golden gate');
+}
+function fitWrap() {
+  const s = Math.min(1, window.innerWidth / 1280, window.innerHeight / 800);
+  $('wrap').style.transform = 'scale(' + s + ')';
+}
+window.addEventListener('resize', fitWrap);
+
+// ---------- screenshot staging (?shot=start|play|deep|end&seed=N) ----------
+// Stages real game states for the entry screenshots: a title over the maze,
+// a run well under way with the chart half filled, a deeper level, the win.
+function stageShot(kind, seed) {
+  if (kind === 'start') {
+    newRun(2, seed);
+    G.mode = 'title';
+    // backdrop: the whole maze charted, player mid-wood with lantern lit
+    const path = solvePath(G.maze, G.start[0], G.start[1], G.exit[0], G.exit[1]);
+    const mid = path[Math.floor(path.length * 0.45)];
+    G.px = mid[0]; G.py = mid[1]; G.rx = G.px; G.ry = G.py;
+    for (let i = 0; i < G.maze.w * G.maze.h; i++) G.explored.add(i);
+    G.moves = 0; updateHud();
+    return;
+  }
+  const level = kind === 'deep' ? 4 : 2;
+  newRun(level, seed);
+  G.mode = 'play';
+  $('titleOverlay').classList.add('hidden');
+  const path = solvePath(G.maze, G.start[0], G.start[1], G.exit[0], G.exit[1]);
+  const upto = kind === 'end' ? path.length - 1 : Math.floor(path.length * 0.62);
+  // walk the solution, wandering into side paths, so the chart looks earned
+  const rnd = mulberry32(seed * 7 + 3);
+  let moves = 0;
+  for (let i = 0; i <= upto; i++) {
+    G.px = path[i][0]; G.py = path[i][1];
+    reveal(); moves++;
+    if (i % 6 === 3) {  // a wrong turn or two
+      const cell = G.maze.at(G.px, G.py);
+      const open = DIRS.filter(d => !cell.walls[d.wall]);
+      if (open.length) {
+        const d = open[Math.floor(rnd() * open.length)];
+        G.px += d.dx; G.py += d.dy; reveal(); moves += 2;
+        G.px -= d.dx; G.py -= d.dy; reveal();
+      }
+    }
+  }
+  // the gate has been glimpsed and charted
+  const [ex, ey] = G.exit;
+  for (let y = ey - 2; y <= ey + 2; y++)
+    for (let x = ex - 2; x <= ex + 2; x++)
+      if (x >= 0 && y >= 0 && x < G.maze.w && y < G.maze.h &&
+          Math.hypot(x - ex, y - ey) <= 2.4) G.explored.add(y * G.maze.w + x);
+  G.rx = G.px; G.ry = G.py;
+  G.moves = kind === 'end' ? Math.round(G.optimal * 1.28) : moves + 14;
+  G.gotShards = new Set(kind === 'end' ? [0, 1, 2] : [0, 1]);
+  G.seenShards = new Set([0, 1, 2]);
+  G.elapsedBase = kind === 'deep' ? 161400 : kind === 'end' ? 96400 : 83400;
+  G.startedAt = performance.now();
+  reveal();
+  updateHud();
+  if (kind === 'end') {
+    G.px = ex; G.py = ey; G.rx = ex; G.ry = ey;
+    winRun();
+    $('winOverlay').classList.remove('hidden');
+  }
+}
+
+// ---------- main loop ----------
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(50, now - lastT);
+  lastT = now;
+  if (G.mode === 'play') {
+    // queued click-to-walk steps
+    G.stepT -= dt;
+    if (G.walkQueue.length && G.stepT <= 0) {
+      const [nx, ny] = G.walkQueue[0];
+      if (tryStep(nx - G.px, ny - G.py)) G.walkQueue.shift();
+      else G.walkQueue = [];
+      G.stepT = 150;
+    }
+    // held keys, one cell per beat
+    if (!G.walkQueue.length && G.stepT <= 0) {
+      for (const code of G.keys) {
+        const d = KEY_DIRS[code];
+        if (d) { tryStep(d[0], d[1]); G.stepT = 165; break; }
+      }
+    }
+  }
+  // tween the rendered position toward the logical cell
+  const k = 1 - Math.pow(0.0001, dt / 1000);
+  G.rx = lerp(G.rx, G.px, k);
+  G.ry = lerp(G.ry, G.py, k);
+  if (Math.abs(G.rx - G.px) < 0.001) G.rx = G.px;
+  if (Math.abs(G.ry - G.py) < 0.001) G.ry = G.py;
+  // win petals drift and fall
+  for (const p of G.petals) {
+    p.x += p.vx + Math.sin(now / 500 + p.p) * 0.6;
+    p.y += p.vy; p.vy += 0.035; p.vx *= 0.985; p.p += 0.03;
+    if (p.y > STAGE_H - 14) { p.y = STAGE_H - 14; p.vy = 0; }
+  }
+  drawScene(now);
+  drawMinimap();
+  $('hudTime').textContent = fmtTime(elapsedMs());
+  requestAnimationFrame(frame);
+}
+
+// ---------- boot ----------
+const params = new URLSearchParams(location.search);
+const seedParam = Number(params.get('seed')) || 7;
+if (params.get('shot')) stageShot(params.get('shot'), seedParam);
+else { newRun(2, seedParam); G.mode = 'title'; }
+fitWrap();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
