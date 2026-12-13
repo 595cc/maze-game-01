@@ -19,9 +19,9 @@
     user-select:none; -webkit-user-select:none;
   }
   #wrap{
-    width:1280px; height:800px; margin:0 auto; position:relative;
+    width:1280px; height:800px; margin:0; position:relative;
     display:flex; gap:18px; padding:18px;
-    transform-origin:top center;
+    transform-origin:top left;
   }
   #stage{
     position:relative; width:884px; height:764px; flex:0 0 auto;
@@ -882,7 +882,8 @@ function startRun(level, seed) {
 }
 function fitWrap() {
   const s = Math.min(1, window.innerWidth / 1280, window.innerHeight / 800);
-  $('wrap').style.transform = 'scale(' + s + ')';
+  $('wrap').style.transform =
+    'translateX(' + ((window.innerWidth - 1280 * s) / 2) + 'px) scale(' + s + ')';
 }
 window.addEventListener('resize', fitWrap);
 
